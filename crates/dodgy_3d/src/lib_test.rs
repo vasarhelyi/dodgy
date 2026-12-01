@@ -288,6 +288,43 @@ mod compute_avoiding_velocity {
   }
 
   #[test]
+  fn goes_around_neighbour_exactly_in_the_way() {
+    let directions =
+      [Vec3::X, Vec3::Y, Vec3::Z, -Vec3::Z, Vec3::new(1.0, -2.0, 3.0)];
+    for direction in directions.map(Vec3::normalize) {
+      let goal = direction * 20.0;
+      let neighbour = Agent {
+        position: direction * 10.0,
+        velocity: Vec3::ZERO,
+        radius: 1.0,
+        avoidance_responsibility: 0.0,
+      };
+      let mut agent = Agent {
+        position: Vec3::ZERO,
+        velocity: Vec3::ZERO,
+        radius: 1.0,
+        avoidance_responsibility: 1.0,
+      };
+      let mut min_distance = f32::INFINITY;
+      for _ in 0..1000 {
+        agent.velocity = agent.compute_avoiding_velocity(
+          &[Cow::Borrowed(&neighbour)],
+          /* preferred_velocity= */
+          (goal - agent.position).clamp_length_max(2.0),
+          /* max_speed= */ 2.0,
+          /* time_step= */ 0.1,
+          &AvoidanceOptions { time_horizon: 3.0 },
+        );
+        agent.position += agent.velocity * 0.1;
+        min_distance =
+          min_distance.min(agent.position.distance(neighbour.position));
+      }
+      assert!(agent.position.distance(goal) < 0.1, "{direction} {agent:?}");
+      assert!(min_distance > 1.99, "{direction} {min_distance}");
+    }
+  }
+
+  #[test]
   fn agents_avoid_each_other_if_directly_head_on() {
     let directions =
       [Vec3::X, Vec3::Y, Vec3::Z, Vec3::new(1.0, -2.0, 3.0).normalize()];

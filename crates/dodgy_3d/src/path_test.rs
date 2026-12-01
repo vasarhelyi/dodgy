@@ -231,8 +231,9 @@ mod project_to_line_obstacle_tests {
       /* start_time= */ 2.0,
       /* end_time= */ 4.0,
     );
-    assert_eq!(signed_distance, -0.5);
-    assert_eq!(normal, Vec3::NEG_X);
+    // Exactly on the axis, the normal is tilted slightly to the side.
+    assert!((signed_distance + 0.5).abs() < 1e-5, "{signed_distance}");
+    assert!(normal.distance(Vec3::NEG_X) < 2.0 * OFF_AXIS_TILT, "{normal}");
   }
 
   #[test]
@@ -276,6 +277,34 @@ mod compute_avoiding_velocity_with_paths_tests {
 
     let distance = min_distance(&agent, compute(&path), &neighbour, &path);
     assert!(distance > 1.99, "{distance}");
+  }
+
+  #[test]
+  fn goes_around_neighbour_exactly_in_the_way() {
+    let directions =
+      [Vec3::X, Vec3::Y, Vec3::Z, -Vec3::Z, Vec3::new(1.0, -2.0, 3.0)];
+    for direction in directions.map(Vec3::normalize) {
+      let goal = direction * 20.0;
+      let neighbour = passive_neighbour(direction * 10.0, Vec3::ZERO);
+      let path = path([(100.0, neighbour.position)]);
+      let mut agent = agent(Vec3::ZERO, Vec3::ZERO);
+      let mut min_distance = f32::INFINITY;
+      for _ in 0..1000 {
+        agent.velocity = agent.compute_avoiding_velocity_with_paths(
+          &[(Cow::Borrowed(&neighbour), &path)],
+          /* preferred_velocity= */
+          (goal - agent.position).clamp_length_max(2.0),
+          /* max_speed= */ 2.0,
+          /* time_step= */ 0.1,
+          &AvoidanceOptions { time_horizon: 3.0 },
+        );
+        agent.position += agent.velocity * 0.1;
+        min_distance =
+          min_distance.min(agent.position.distance(neighbour.position));
+      }
+      assert!(agent.position.distance(goal) < 0.1, "{direction} {agent:?}");
+      assert!(min_distance > 1.99, "{direction} {min_distance}");
+    }
   }
 
   #[cfg(feature = "debug")]

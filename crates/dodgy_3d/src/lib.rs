@@ -332,8 +332,10 @@ impl Agent {
 
         let cutoff_sphere_radius = sum_radius / time_horizon;
 
-        vo_normal =
-          cutoff_sphere_center_to_relative_velocity.normalize_or_zero();
+        vo_normal = tilt_off_axis(
+          cutoff_sphere_center_to_relative_velocity.normalize_or_zero(),
+          relative_neighbour_position,
+        );
         relative_velocity_projected_to_vo =
           vo_normal * cutoff_sphere_radius + cutoff_sphere_center;
         inside_vo = cutoff_sphere_center_to_relative_velocity_length_squared
@@ -444,6 +446,23 @@ impl Agent {
   }
 }
 
+/// How much the normal of a cut-off sphere is tilted to the side if it is
+/// exactly on the axis of the neighbour, in radians (approximately).
+const OFF_AXIS_TILT: f32 = 1e-3;
+
+/// Tilts `normal` of a cut-off sphere slightly to the side if it is exactly
+/// parallel to `axis`, the direction of the neighbour. Such a normal only
+/// limits the speed towards the neighbour, so an agent whose preferred velocity
+/// points through the neighbour would stop in front of it instead of going
+/// around. The side is the same as for the shadow of a head-on velocity.
+fn tilt_off_axis(normal: Vec3, axis: Vec3) -> Vec3 {
+  if normal == Vec3::ZERO || normal.cross(axis) != Vec3::ZERO {
+    return normal;
+  }
+  let side = axis.any_orthogonal_vector().normalize_or(Vec3::X);
+  (normal + side * OFF_AXIS_TILT).normalize()
+}
+
 /// Projects `relative_velocity` to the velocity obstacle of a neighbour that is
 /// on a straight line from `start_time` to `end_time`. Returns the signed
 /// distance from the velocity obstacle (negative inside) and its normal there.
@@ -503,6 +522,7 @@ fn project_to_line_obstacle(
   let center_to_velocity = relative_velocity - origin * inverse_time;
   let normal = center_to_velocity
     .try_normalize()
+    .map(|normal| tilt_off_axis(normal, origin))
     .unwrap_or_else(|| origin.any_orthogonal_vector().normalize_or(Vec3::X));
   (normal.dot(center_to_velocity) - sum_radius * inverse_time, normal)
 }
