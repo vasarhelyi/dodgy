@@ -256,7 +256,6 @@ impl Agent {
 
     let vo_normal;
     let relative_velocity_projected_to_vo;
-    let inside_vo;
 
     // Find out if the agent is inside the cut-off circle. Note: since both the
     // distance to the cut-off circle and the radius of the cut-off circle is
@@ -303,8 +302,6 @@ impl Agent {
           cutoff_circle_center_to_relative_velocity.normalize_or_zero();
         relative_velocity_projected_to_vo =
           vo_normal * cutoff_circle_radius + cutoff_circle_center;
-        inside_vo = cutoff_circle_center_to_relative_velocity_length_squared
-          < cutoff_circle_radius * cutoff_circle_radius;
       } else {
         // The relative velocity is past the cut-off circle tangent points, so
         // project onto the shadow.
@@ -345,10 +342,6 @@ impl Agent {
         // Project onto the shadow.
         relative_velocity_projected_to_vo =
           relative_agent_velocity.project_onto_normalized(shadow_direction);
-        // The velocity is inside the VO if it is to the left of the left
-        // shadow, or the right of the right shadow.
-        inside_vo =
-          determinant(relative_agent_velocity, shadow_direction) >= 0.0;
       }
     } else {
       // Collision. Project on cut-off circle at time `time_step`.
@@ -378,19 +371,18 @@ impl Agent {
       // agent's velocity projected to the circle).
       relative_velocity_projected_to_vo =
         vo_normal * cutoff_circle_radius + cutoff_circle_center;
-      inside_vo = true;
     }
 
     // As in the paper, `u` is the vector from the relative velocity to the
     // nearest point outside the velocity obstacle.
     let u = relative_velocity_projected_to_vo - relative_agent_velocity;
 
-    let responsibility = if inside_vo {
-      self.avoidance_responsibility
-        / (self.avoidance_responsibility + neighbour.avoidance_responsibility)
-    } else {
-      1.0
-    };
+    // The agent takes its share of `u` both inside and outside the velocity
+    // obstacle, as in the ORCA paper. Outside, `u` is the slack towards the
+    // neighbour. With the whole slack each, two reacting agents could use it
+    // twice in the same step and end up inside the velocity obstacle.
+    let responsibility = self.avoidance_responsibility
+      / (self.avoidance_responsibility + neighbour.avoidance_responsibility);
 
     Line {
       point: self.velocity + u * responsibility,

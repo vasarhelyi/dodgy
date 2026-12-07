@@ -47,11 +47,12 @@ mod get_plane_for_neighbour_tests {
     let actual_plane = agent.get_plane_for_neighbour(
       &neighbour, /* time_horizon= */ 1.0, /* time_step= */ 1.0,
     );
-    // The agent's velocity projects directly onto the cut-off sphere.
+    // The agent's velocity projects directly onto the cut-off sphere. The
+    // agent takes its half of the way there.
     assert_plane_eq!(
       actual_plane,
       Plane {
-        point: position.normalize() * (position.length() - radius),
+        point: position.normalize() * (position.length() - radius) * 0.5,
         normal: -position.normalize(),
       }
     );
@@ -92,7 +93,7 @@ mod get_plane_for_neighbour_tests {
     assert_plane_eq!(
       outside_shadow_plane,
       Plane {
-        point: Vec3::new(10.0, 0.0, 0.0),
+        point: Vec3::new(10.0, -0.5, 0.0),
         normal: Vec3::new(0.0, -1.0, 0.0),
       }
     );
@@ -195,7 +196,9 @@ mod get_plane_for_neighbour_tests {
     assert_plane_eq!(
       collision_plane,
       Plane {
-        point: -Vec3::new(1.0, 1.0, 0.0).normalize() + Vec3::new(1.0, 1.0, 0.0),
+        point: (-Vec3::new(1.0, 1.0, 0.0).normalize()
+          + Vec3::new(1.0, 1.0, 0.0))
+          * 0.5,
         normal: Vec3::new(-1.0, -1.0, 0.0).normalize(),
       }
     );
@@ -230,7 +233,7 @@ mod get_plane_for_neighbour_tests {
   }
 
   #[test]
-  fn uses_avoidance_responsibility_only_when_inside_vo() {
+  fn uses_avoidance_responsibility_also_outside_vo() {
     let agent = Agent {
       position: Vec3::ZERO,
       velocity: Vec3::new(0.5, 0.0, 0.0),
@@ -248,10 +251,12 @@ mod get_plane_for_neighbour_tests {
     let actual_plane = agent.get_plane_for_neighbour(
       &neighbour, /* time_horizon= */ 2.0, /* time_step= */ 0.5,
     );
+    // The velocity is 0.5 away from the velocity obstacle, the agent takes a
+    // quarter of that.
     assert_plane_eq!(
       actual_plane,
       Plane {
-        point: Vec3::new(1.0, 0.0, 0.0),
+        point: Vec3::new(0.625, 0.0, 0.0),
         normal: Vec3::new(-1.0, 0.0, 0.0),
       }
     );

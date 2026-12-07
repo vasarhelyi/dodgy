@@ -261,7 +261,6 @@ impl Agent {
       neighbour,
       vo_normal * -signed_distance,
       vo_normal,
-      /* inside_vo= */ signed_distance < 0.0,
     )
   }
 
@@ -292,7 +291,6 @@ impl Agent {
 
     let vo_normal;
     let relative_velocity_projected_to_vo;
-    let inside_vo;
 
     // Find out if the agent is inside the cut-off sphere. Note: since both the
     // distance to the cut-off sphere and the radius of the cut-off sphere is
@@ -338,8 +336,6 @@ impl Agent {
         );
         relative_velocity_projected_to_vo =
           vo_normal * cutoff_sphere_radius + cutoff_sphere_center;
-        inside_vo = cutoff_sphere_center_to_relative_velocity_length_squared
-          < cutoff_sphere_radius * cutoff_sphere_radius;
       } else {
         // The relative velocity is past the cut-off sphere tangent ring, so
         // project onto the shadow (which is a cone). Note this means we can
@@ -373,7 +369,6 @@ impl Agent {
 
         let distance_to_plane = Plane { normal: vo_normal, point: Vec3::ZERO }
           .signed_distance_to_plane(relative_agent_velocity);
-        inside_vo = distance_to_plane < 0.0;
         relative_velocity_projected_to_vo =
           relative_agent_velocity - distance_to_plane * vo_normal;
       }
@@ -414,33 +409,31 @@ impl Agent {
       // agent's velocity projected to the sphere).
       relative_velocity_projected_to_vo =
         vo_normal * cutoff_sphere_radius + cutoff_sphere_center;
-      inside_vo = true;
     }
 
     // As in the paper, `u` is the vector from the relative velocity to the
     // nearest point outside the velocity obstacle.
     let u = relative_velocity_projected_to_vo - relative_agent_velocity;
 
-    self.get_plane_for_projection(neighbour, u, vo_normal, inside_vo)
+    self.get_plane_for_projection(neighbour, u, vo_normal)
   }
 
   /// Creates the plane at the projection of the agent's velocity to the
   /// velocity obstacle of `neighbour`. `u` is the vector to the projection,
-  /// `vo_normal` is the normal of the velocity obstacle there, and `inside_vo`
-  /// is whether the velocity is inside the velocity obstacle.
+  /// and `vo_normal` is the normal of the velocity obstacle there.
+  ///
+  /// The agent takes its share of `u` both inside and outside the velocity
+  /// obstacle, as in the ORCA paper. Outside, `u` is the slack towards the
+  /// neighbour. With the whole slack each, two reacting agents could use it
+  /// twice in the same step and end up inside the velocity obstacle.
   fn get_plane_for_projection(
     &self,
     neighbour: &Agent,
     u: Vec3,
     vo_normal: Vec3,
-    inside_vo: bool,
   ) -> Plane {
-    let responsibility = if inside_vo {
-      self.avoidance_responsibility
-        / (self.avoidance_responsibility + neighbour.avoidance_responsibility)
-    } else {
-      1.0
-    };
+    let responsibility = self.avoidance_responsibility
+      / (self.avoidance_responsibility + neighbour.avoidance_responsibility);
 
     Plane { point: self.velocity + u * responsibility, normal: vo_normal }
   }

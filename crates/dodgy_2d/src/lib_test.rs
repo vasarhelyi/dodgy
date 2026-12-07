@@ -47,11 +47,12 @@ mod get_line_for_neighbour_tests {
     let actual_line = agent.get_line_for_neighbour(
       &neighbour, /* time_horizon= */ 1.0, /* time_step= */ 1.0,
     );
-    // The agent's velocity projects directly onto the cut-off circle.
+    // The agent's velocity projects directly onto the cut-off circle. The
+    // agent takes its half of the way there.
     assert_line_eq!(
       actual_line,
       Line {
-        point: position.normalize() * (position.length() - radius),
+        point: position.normalize() * (position.length() - radius) * 0.5,
         direction: position.perp().normalize(),
       }
     );
@@ -88,7 +89,7 @@ mod get_line_for_neighbour_tests {
     );
     assert_line_eq!(
       outside_shadow_line,
-      Line { point: Vec2::new(10.0, 0.0), direction: Vec2::new(-1.0, 0.0) }
+      Line { point: Vec2::new(10.0, -0.5), direction: Vec2::new(-1.0, 0.0) }
     );
   }
 
@@ -142,7 +143,7 @@ mod get_line_for_neighbour_tests {
     assert_line_eq!(
       collision_line,
       Line {
-        point: -Vec2::ONE.normalize() + Vec2::new(1.0, 1.0),
+        point: (-Vec2::ONE.normalize() + Vec2::new(1.0, 1.0)) * 0.5,
         direction: Vec2::new(-1.0, 1.0).normalize(),
       }
     );
@@ -174,7 +175,7 @@ mod get_line_for_neighbour_tests {
   }
 
   #[test]
-  fn uses_avoidance_responsibility_only_when_inside_vo() {
+  fn uses_avoidance_responsibility_also_outside_vo() {
     let agent = Agent {
       position: Vec2::ZERO,
       velocity: Vec2::new(0.5, 0.0),
@@ -192,9 +193,11 @@ mod get_line_for_neighbour_tests {
     let actual_line = agent.get_line_for_neighbour(
       &neighbour, /* time_horizon= */ 2.0, /* time_step= */ 0.5,
     );
+    // The velocity is 0.5 away from the velocity obstacle, the agent takes a
+    // quarter of that.
     assert_line_eq!(
       actual_line,
-      Line { point: Vec2::new(1.0, 0.0), direction: Vec2::new(0.0, 1.0) }
+      Line { point: Vec2::new(0.625, 0.0), direction: Vec2::new(0.0, 1.0) }
     );
   }
 }
